@@ -1,8 +1,18 @@
 const CACHE = 'medicine-days-shell-v2';
 const APP_FILES = ['./', './index.html', './app.js', './manifest.webmanifest', './offline.html', './icon.svg'];
 
+const SUPABASE_SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(APP_FILES)).then(() => self.skipWaiting()));
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await cache.addAll(APP_FILES);
+    try {
+      const request = new Request(SUPABASE_SDK, { mode: 'no-cors' });
+      const response = await fetch(request);
+      if (response.ok || response.type === 'opaque') await cache.put(request, response);
+    } catch {}
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
