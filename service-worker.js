@@ -1,4 +1,71 @@
-const C='medicine-days-sync-v1',F=['./','./offline.html','./index.html','./manifest.webmanifest'];
-self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F))));
-self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
-self.addEventListener('fetch',e=>{if(e.request.method==='GET')e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(x=>{caches.open(C).then(c=>c.put(e.request,x.clone()));return x}).catch(()=>caches.match('./offline.html'))))});
+const CACHE = 'medicine-days-shell-v2';
+const APP_FILES = ['./', './index.html', './app.js', './manifest.webmanifest', './offline.html', './icon.svg'];
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(APP_FILES)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    for (const key of await caches.keys()) if (key !== CACHE) await caches.delete(key);
+    await self.clients.claim();
+  })());
+});
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+
+  // Cache the third-party Supabase browser library after it has loaded once.
+  // Never cache Supabase API responses or medicine records in the Cache API.
+  if (url.origin !== self.location.origin) {
+    if (request.destination === 'script') {
+      event.respondWith((async () => {
+        const cache = await caches.open(CACHE);
+        const cached = await cache.match(request);
+        if (cached) return cached;
+        try {
+          const response = await fetch(request);
+          if (response.ok || response.type === 'opaque') await cache.put(request, response.clone());
+          return response;
+        } catch {
+          return new Response('The app needs to be opened online once before offline use.', {
+            status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+          });
+        }
+      })());
+    }
+    return;
+  }
+
+  if (request.mode === 'navigate') {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request);
+        if (response.ok) {
+          const cache = await caches.open(CACHE);
+          await cache.put(new URL('./index.html', self.registration.scope), response.clone());
+        }
+        return response;
+      } catch {
+        const cache = await caches.open(CACHE);
+        return await cache.match(request) ||
+          await cache.match(new URL('./index.html', self.registration.scope)) ||
+          await cache.match(new URL('./offline.html', self.registration.scope));
+      }
+    })());
+    return;
+  }
+
+  const path = url.pathname;
+  const isAppFile = APP_FILES.some(file => new URL(file, self.registration.scope).pathname === path);
+  if (isAppFile) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      const cached = await cache.match(request);
+      if (cached) return cached;
+      const response = await fetch(request);
+      if (response.ok) await cache.put(request, response.clone());
+      return response;
+    })());
+  }
+});
