@@ -1,1 +1,18 @@
-{"name":"Medicine Days","short_name":"Medicine Days","start_url":"./offline.html","display":"standalone","background_color":"#f4f7f3","theme_color":"#166534"}
+{
+  "name": "Medicine Days",
+  "short_name": "Medicine Days",
+  "description": "Private medicine dose tracker with offline access and account sync.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f7f3",
+  "theme_color": "#166534",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
